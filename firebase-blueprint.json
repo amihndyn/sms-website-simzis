@@ -1,0 +1,376 @@
+{
+  "entities": {
+    "SettingParams": {
+      "title": "SettingParams",
+      "description": "Dynamic ZIS parameters configurable by Admin",
+      "type": "object",
+      "properties": {
+        "institutionName": { "type": "string", "maxLength": 120 },
+        "institutionAddress": { "type": "string", "maxLength": 250 },
+        "institutionPhone": { "type": "string", "maxLength": 40 },
+        "nisabGoldGrams": { "type": "number" },
+        "goldPricePerGram": { "type": "number" },
+        "ricePricePerKg": { "type": "number" },
+        "fitrahRiceKg": { "type": "number" },
+        "zakatRatePercent": { "type": "number" },
+        "amilSharePercent": { "type": "number" },
+        "bankInfo": { "type": "string", "maxLength": 300 },
+        "qrisLabel": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "institutionName",
+        "nisabGoldGrams",
+        "goldPricePerGram",
+        "ricePricePerKg",
+        "fitrahRiceKg",
+        "zakatRatePercent",
+        "amilSharePercent"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Application user account with RBAC role (no PII)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "amil", "pimpinan", "muzaki"] },
+        "isActive": { "type": "boolean" },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII for user contact info",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "Program": {
+      "title": "Program",
+      "description": "ZIS fundraising and distribution program",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 120 },
+        "fundType": { "type": "string", "enum": ["zakat", "infak_sedekah"] },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "targetAmount": { "type": "number" },
+        "collectedAmount": { "type": "number" },
+        "distributedAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["aktif", "selesai"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "fundType", "targetAmount", "collectedAmount", "distributedAmount", "status"]
+    },
+    "Muzaki": {
+      "title": "Muzaki",
+      "description": "Donor / Muzaki directory record",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 300 },
+        "muzakiType": { "type": "string", "enum": ["individu", "lembaga", "wali_murid"] },
+        "totalContributionIdr": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "muzakiType", "totalContributionIdr", "createdAt", "updatedAt"]
+    },
+    "Mustahik": {
+      "title": "Mustahik",
+      "description": "Beneficiary record with 8 Asnaf category and survey status",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "maxLength": 120 },
+        "maskedName": { "type": "string", "maxLength": 80 },
+        "nikMasked": { "type": "string", "maxLength": 30 },
+        "asnafCategory": {
+          "type": "string",
+          "enum": ["fakir", "miskin", "amil", "muallaf", "riqab", "gharimin", "fisabilillah", "ibnu_sabil"]
+        },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "familyDependents": { "type": "number" },
+        "surveyStatus": { "type": "string", "enum": ["menunggu", "layak", "tidak_layak"] },
+        "surveyNotes": { "type": "string", "maxLength": 400 },
+        "surveyedBy": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "maskedName", "asnafCategory", "surveyStatus", "createdAt", "updatedAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "ZIS incoming payment or rice receipt (never deleted, only cancelled with reason)",
+      "type": "object",
+      "properties": {
+        "receiptNumber": { "type": "string", "maxLength": 40, "pattern": "^ZIS-[0-9]{6}-[0-9]{4}$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "muzakiId": { "type": "string", "maxLength": 128 },
+        "muzakiName": { "type": "string", "maxLength": 120 },
+        "fundCategory": { "type": "string", "enum": ["zakat_fitrah", "zakat_maal", "zakat_penghasilan", "zakat_emas", "zakat_perdagangan", "infak", "sedekah"] },
+        "ledgerBucket": { "type": "string", "enum": ["zakat", "infak_sedekah"] },
+        "programId": { "type": "string", "maxLength": 128 },
+        "programTitle": { "type": "string", "maxLength": 120 },
+        "paymentMethod": { "type": "string", "enum": ["tunai", "transfer", "qris", "beras"] },
+        "amountIdr": { "type": "number" },
+        "riceKg": { "type": "number" },
+        "amilAllocationIdr": { "type": "number" },
+        "netFundIdr": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "proofUrl": { "type": "string", "maxLength": 300000 },
+        "status": { "type": "string", "enum": ["menunggu_verifikasi", "terverifikasi", "dibatalkan"] },
+        "cancelReason": { "type": "string", "maxLength": 300 },
+        "verifiedBy": { "type": "string", "maxLength": 100 },
+        "txDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "receiptNumber",
+        "userId",
+        "muzakiName",
+        "fundCategory",
+        "ledgerBucket",
+        "paymentMethod",
+        "amountIdr",
+        "riceKg",
+        "amilAllocationIdr",
+        "netFundIdr",
+        "status",
+        "txDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Distribution": {
+      "title": "Distribution",
+      "description": "Multi-stage ZIS distribution (Pengajuan -> Verifikasi -> Persetujuan -> Pencairan)",
+      "type": "object",
+      "properties": {
+        "distCode": { "type": "string", "maxLength": 40, "pattern": "^SAL-[0-9]{6}-[0-9]{4}$" },
+        "mustahikId": { "type": "string", "maxLength": 128 },
+        "mustahikName": { "type": "string", "maxLength": 120 },
+        "maskedRecipient": { "type": "string", "maxLength": 80 },
+        "asnafCategory": {
+          "type": "string",
+          "enum": ["fakir", "miskin", "amil", "muallaf", "riqab", "gharimin", "fisabilillah", "ibnu_sabil"]
+        },
+        "programId": { "type": "string", "maxLength": 128 },
+        "programTitle": { "type": "string", "maxLength": 120 },
+        "ledgerBucket": { "type": "string", "enum": ["zakat", "infak_sedekah", "amil"] },
+        "amountIdr": { "type": "number" },
+        "riceKg": { "type": "number" },
+        "purpose": { "type": "string", "maxLength": 300 },
+        "status": {
+          "type": "string",
+          "enum": ["diajukan", "diverifikasi", "disetujui", "dicairkan", "ditolak", "dibatalkan"]
+        },
+        "requestedBy": { "type": "string", "maxLength": 100 },
+        "verifiedBy": { "type": "string", "maxLength": 100 },
+        "approvedBy": { "type": "string", "maxLength": 100 },
+        "disbursedBy": { "type": "string", "maxLength": 100 },
+        "approvalNotes": { "type": "string", "maxLength": 300 },
+        "disbursementDocUrl": { "type": "string", "maxLength": 300000 },
+        "cancelReason": { "type": "string", "maxLength": 300 },
+        "txDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "distCode",
+        "mustahikId",
+        "mustahikName",
+        "maskedRecipient",
+        "asnafCategory",
+        "ledgerBucket",
+        "amountIdr",
+        "riceKg",
+        "purpose",
+        "status",
+        "requestedBy",
+        "txDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FundBalance": {
+      "title": "FundBalance",
+      "description": "Segregated fund ledger balance for zakat, infak_sedekah, or amil",
+      "type": "object",
+      "properties": {
+        "bucket": { "type": "string", "enum": ["zakat", "infak_sedekah", "amil"] },
+        "label": { "type": "string", "maxLength": 80 },
+        "totalInIdr": { "type": "number" },
+        "totalOutIdr": { "type": "number" },
+        "currentBalanceIdr": { "type": "number" },
+        "riceInKg": { "type": "number" },
+        "riceOutKg": { "type": "number" },
+        "riceStockKg": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bucket", "label", "totalInIdr", "totalOutIdr", "currentBalanceIdr", "riceStockKg", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable fund accounting ledger entry",
+      "type": "object",
+      "properties": {
+        "txDate": { "type": "string", "maxLength": 20 },
+        "bucket": { "type": "string", "enum": ["zakat", "infak_sedekah", "amil"] },
+        "direction": { "type": "string", "enum": ["masuk", "keluar", "koreksi_batal"] },
+        "amountIdr": { "type": "number" },
+        "riceKg": { "type": "number" },
+        "referenceType": { "type": "string", "enum": ["receipt", "distribution"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "referenceCode": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 250 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txDate", "bucket", "direction", "amountIdr", "riceKg", "referenceType", "referenceId", "referenceCode", "description", "actorUid", "createdAt"]
+    },
+    "PublicSummary": {
+      "title": "PublicSummary",
+      "description": "Aggregated public transparency KPIs without PII",
+      "type": "object",
+      "properties": {
+        "totalCollectedIdr": { "type": "number" },
+        "totalDistributedIdr": { "type": "number" },
+        "totalRiceCollectedKg": { "type": "number" },
+        "totalRiceDistributedKg": { "type": "number" },
+        "zakatBalanceIdr": { "type": "number" },
+        "infakBalanceIdr": { "type": "number" },
+        "amilBalanceIdr": { "type": "number" },
+        "muzakiCount": { "type": "number" },
+        "mustahikCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalCollectedIdr", "totalDistributedIdr", "zakatBalanceIdr", "infakBalanceIdr", "amilBalanceIdr", "updatedAt"]
+    },
+    "PublicTransparencyItem": {
+      "title": "PublicTransparencyItem",
+      "description": "Anonymized distribution disclosure item for public view",
+      "type": "object",
+      "properties": {
+        "txDate": { "type": "string", "maxLength": 20 },
+        "maskedRecipient": { "type": "string", "maxLength": 80 },
+        "asnafCategory": {
+          "type": "string",
+          "enum": ["fakir", "miskin", "amil", "muallaf", "riqab", "gharimin", "fisabilillah", "ibnu_sabil"]
+        },
+        "programTitle": { "type": "string", "maxLength": 120 },
+        "ledgerBucket": { "type": "string", "enum": ["zakat", "infak_sedekah", "amil"] },
+        "amountIdr": { "type": "number" },
+        "riceKg": { "type": "number" },
+        "status": { "type": "string", "enum": ["dicairkan", "dibatalkan"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txDate", "maskedRecipient", "asnafCategory", "programTitle", "ledgerBucket", "amountIdr", "riceKg", "status", "createdAt"]
+    },
+    "ScheduleItem": {
+      "title": "ScheduleItem",
+      "description": "Calendar schedule item for ZIS operations",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "enum": ["survei", "pencairan", "rapat", "pengumpulan"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "time", "category", "createdBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail for governance and cancellations",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "actorRole": { "type": "string", "enum": ["admin", "amil", "pimpinan", "muzaki"] },
+        "action": { "type": "string", "maxLength": 60 },
+        "targetCollection": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SettingParams" },
+      "description": "ZIS global parameters (zis_params)"
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and roles"
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Private PII contact data for user"
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/Program" },
+      "description": "Active and completed ZIS programs"
+    },
+    "/muzaki/{muzakiId}": {
+      "schema": { "$ref": "#/entities/Muzaki" },
+      "description": "Donor / Muzaki directory"
+    },
+    "/mustahik/{mustahikId}": {
+      "schema": { "$ref": "#/entities/Mustahik" },
+      "description": "Mustahik beneficiaries with 8 Asnaf and survey status"
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Incoming ZIS receipts (tunai, transfer, qris, beras)"
+    },
+    "/distributions/{distId}": {
+      "schema": { "$ref": "#/entities/Distribution" },
+      "description": "Multi-stage ZIS distributions"
+    },
+    "/fund_balances/{bucketId}": {
+      "schema": { "$ref": "#/entities/FundBalance" },
+      "description": "Segregated fund balance docs (zakat, infak_sedekah, amil)"
+    },
+    "/ledger_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Segregated accounting ledger entries"
+    },
+    "/public_stats/{statId}": {
+      "schema": { "$ref": "#/entities/PublicSummary" },
+      "description": "Aggregated public transparency statistics"
+    },
+    "/public_transparency/{itemId}": {
+      "schema": { "$ref": "#/entities/PublicTransparencyItem" },
+      "description": "Anonymized distribution records for public transparency"
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduleItem" },
+      "description": "Operational calendar schedules"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit log entries"
+    }
+  }
+}

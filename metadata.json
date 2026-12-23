@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Manajemen ZIS SDIT Al-Ikhlas",
+  "description": "Platform pengelolaan penerimaan, penyaluran, pembukuan terpisah, kalkulator zakat, dan pelaporan ZIS transparan untuk SDIT Al-Ikhlas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

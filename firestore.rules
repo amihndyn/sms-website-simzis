@@ -1,0 +1,429 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection check doc
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'amihndyn@gmail.com' && request.auth.token.email_verified == true)
+        || request.auth.token.email == 'admin@sditalikhlas.sch.id'
+      );
+    }
+
+    function isPresetRoleEmail(role) {
+      return (role == 'admin' && isBootstrapAdmin())
+        || (role == 'amil' && request.auth.token.email == 'amil@sditalikhlas.sch.id')
+        || (role == 'pimpinan' && request.auth.token.email == 'pimpinan@sditalikhlas.sch.id')
+        || role == 'muzaki';
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isUserActive() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (hasUserDoc() && isUserActive() && userRole() == 'admin');
+    }
+
+    function isAmil() {
+      return isAdmin() || (hasUserDoc() && isUserActive() && userRole() == 'amil');
+    }
+
+    function isPimpinan() {
+      return isAdmin() || (hasUserDoc() && isUserActive() && userRole() == 'pimpinan');
+    }
+
+    function isStaff() {
+      return isAdmin() || (hasUserDoc() && isUserActive() && (userRole() in ['admin', 'amil', 'pimpinan']));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isAsnaf(val) {
+      return val in ['fakir', 'miskin', 'amil', 'muallaf', 'riqab', 'gharimin', 'fisabilillah', 'ibnu_sabil'];
+    }
+
+    function isBucket(val) {
+      return val in ['zakat', 'infak_sedekah', 'amil'];
+    }
+
+    // --- Validation Helpers ---
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'institutionName', 'nisabGoldGrams', 'goldPricePerGram',
+        'ricePricePerKg', 'fitrahRiceKg', 'zakatRatePercent', 'amilSharePercent'
+      ])
+      && isStr(data.institutionName, 2, 120)
+      && data.nisabGoldGrams is number && data.nisabGoldGrams > 0
+      && data.goldPricePerGram is number && data.goldPricePerGram > 0
+      && data.ricePricePerKg is number && data.ricePricePerKg > 0
+      && data.fitrahRiceKg is number && data.fitrahRiceKg > 0
+      && data.zakatRatePercent is number && data.zakatRatePercent > 0 && data.zakatRatePercent <= 100
+      && data.amilSharePercent is number && data.amilSharePercent >= 0 && data.amilSharePercent <= 25;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'isActive', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && isStr(data.displayName, 1, 100)
+        && data.role in ['admin', 'amil', 'pimpinan', 'muzaki']
+        && data.isActive is bool
+        && isStr(data.createdAt, 10, 40)
+        && isStr(data.updatedAt, 10, 40)
+        && (!('photoUrl' in data) || isStr(data.photoUrl, 0, 500));
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['email', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'phone', 'address', 'updatedAt'])
+        && isStr(data.email, 3, 160)
+        && isStr(data.updatedAt, 10, 40)
+        && (!('phone' in data) || isStr(data.phone, 0, 40))
+        && (!('address' in data) || isStr(data.address, 0, 300));
+    }
+
+    function isValidProgram(data) {
+      return data.keys().hasAll(['title', 'fundType', 'targetAmount', 'collectedAmount', 'distributedAmount', 'status'])
+        && isStr(data.title, 2, 120)
+        && data.fundType in ['zakat', 'infak_sedekah']
+        && data.targetAmount is number && data.targetAmount >= 0
+        && data.collectedAmount is number && data.collectedAmount >= 0
+        && data.distributedAmount is number && data.distributedAmount >= 0
+        && data.status in ['aktif', 'selesai'];
+    }
+
+    function isValidMuzaki(data) {
+      return data.keys().hasAll(['fullName', 'muzakiType', 'totalContributionIdr', 'createdAt', 'updatedAt'])
+        && isStr(data.fullName, 2, 120)
+        && data.muzakiType in ['individu', 'lembaga', 'wali_murid']
+        && data.totalContributionIdr is number && data.totalContributionIdr >= 0
+        && isStr(data.createdAt, 10, 40)
+        && isStr(data.updatedAt, 10, 40);
+    }
+
+    function isValidMustahik(data) {
+      return data.keys().hasAll(['fullName', 'maskedName', 'asnafCategory', 'surveyStatus', 'createdAt', 'updatedAt'])
+        && isStr(data.fullName, 2, 120)
+        && isStr(data.maskedName, 2, 80)
+        && isAsnaf(data.asnafCategory)
+        && data.surveyStatus in ['menunggu', 'layak', 'tidak_layak']
+        && isStr(data.createdAt, 10, 40)
+        && isStr(data.updatedAt, 10, 40);
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+        'receiptNumber', 'userId', 'muzakiName', 'fundCategory', 'ledgerBucket',
+        'paymentMethod', 'amountIdr', 'riceKg', 'amilAllocationIdr', 'netFundIdr',
+        'status', 'txDate', 'createdAt', 'updatedAt'
+      ])
+      && isStr(data.receiptNumber, 8, 40)
+      && isStr(data.userId, 1, 128)
+      && isStr(data.muzakiName, 2, 120)
+      && data.fundCategory in ['zakat_fitrah', 'zakat_maal', 'zakat_penghasilan', 'zakat_emas', 'zakat_perdagangan', 'infak', 'sedekah']
+      && data.ledgerBucket in ['zakat', 'infak_sedekah']
+      && data.paymentMethod in ['tunai', 'transfer', 'qris', 'beras']
+      && data.amountIdr is number && data.amountIdr >= 0
+      && data.riceKg is number && data.riceKg >= 0
+      && (data.amountIdr > 0 || data.riceKg > 0)
+      && data.amilAllocationIdr is number && data.amilAllocationIdr >= 0
+      && data.netFundIdr is number && data.netFundIdr >= 0
+      && data.status in ['menunggu_verifikasi', 'terverifikasi', 'dibatalkan']
+      && isStr(data.txDate, 8, 20)
+      && isStr(data.createdAt, 10, 40)
+      && isStr(data.updatedAt, 10, 40)
+      && (!('proofUrl' in data) || isStr(data.proofUrl, 0, 300000))
+      && (!('cancelReason' in data) || isStr(data.cancelReason, 0, 300));
+    }
+
+    function isValidDistribution(data) {
+      return data.keys().hasAll([
+        'distCode', 'mustahikId', 'mustahikName', 'maskedRecipient', 'asnafCategory',
+        'ledgerBucket', 'amountIdr', 'riceKg', 'purpose', 'status', 'requestedBy',
+        'txDate', 'createdAt', 'updatedAt'
+      ])
+      && isStr(data.distCode, 8, 40)
+      && isStr(data.mustahikId, 1, 128)
+      && isStr(data.mustahikName, 2, 120)
+      && isStr(data.maskedRecipient, 2, 80)
+      && isAsnaf(data.asnafCategory)
+      && isBucket(data.ledgerBucket)
+      && data.amountIdr is number && data.amountIdr >= 0
+      && data.riceKg is number && data.riceKg >= 0
+      && (data.amountIdr > 0 || data.riceKg > 0)
+      && isStr(data.purpose, 3, 300)
+      && data.status in ['diajukan', 'diverifikasi', 'disetujui', 'dicairkan', 'ditolak', 'dibatalkan']
+      && isStr(data.requestedBy, 2, 100)
+      && isStr(data.txDate, 8, 20)
+      && isStr(data.createdAt, 10, 40)
+      && isStr(data.updatedAt, 10, 40)
+      && (!('disbursementDocUrl' in data) || isStr(data.disbursementDocUrl, 0, 300000))
+      && (!('cancelReason' in data) || isStr(data.cancelReason, 0, 300));
+    }
+
+    function isValidFundBalance(data) {
+      return data.keys().hasAll(['bucket', 'label', 'totalInIdr', 'totalOutIdr', 'currentBalanceIdr', 'riceStockKg', 'updatedAt'])
+        && isBucket(data.bucket)
+        && isStr(data.label, 2, 80)
+        && data.totalInIdr is number && data.totalInIdr >= 0
+        && data.totalOutIdr is number && data.totalOutIdr >= 0
+        && data.currentBalanceIdr is number && data.currentBalanceIdr >= 0
+        && data.riceStockKg is number && data.riceStockKg >= 0
+        && isStr(data.updatedAt, 10, 40);
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll([
+        'txDate', 'bucket', 'direction', 'amountIdr', 'riceKg',
+        'referenceType', 'referenceId', 'referenceCode', 'description', 'actorUid', 'createdAt'
+      ])
+      && isStr(data.txDate, 8, 20)
+      && isBucket(data.bucket)
+      && data.direction in ['masuk', 'keluar', 'koreksi_batal']
+      && data.amountIdr is number && data.amountIdr >= 0
+      && data.riceKg is number && data.riceKg >= 0
+      && data.referenceType in ['receipt', 'distribution']
+      && isStr(data.referenceId, 1, 128)
+      && isStr(data.referenceCode, 4, 40)
+      && isStr(data.description, 2, 250)
+      && isStr(data.actorUid, 1, 128)
+      && isStr(data.createdAt, 10, 40);
+    }
+
+    function isValidPublicSummary(data) {
+      return data.keys().hasAll(['totalCollectedIdr', 'totalDistributedIdr', 'zakatBalanceIdr', 'infakBalanceIdr', 'amilBalanceIdr', 'updatedAt'])
+        && data.totalCollectedIdr is number && data.totalCollectedIdr >= 0
+        && data.totalDistributedIdr is number && data.totalDistributedIdr >= 0
+        && data.zakatBalanceIdr is number && data.zakatBalanceIdr >= 0
+        && data.infakBalanceIdr is number && data.infakBalanceIdr >= 0
+        && data.amilBalanceIdr is number && data.amilBalanceIdr >= 0
+        && isStr(data.updatedAt, 10, 40);
+    }
+
+    function isValidPublicTransparencyItem(data) {
+      return data.keys().hasAll([
+        'txDate', 'maskedRecipient', 'asnafCategory', 'programTitle',
+        'ledgerBucket', 'amountIdr', 'riceKg', 'status', 'createdAt'
+      ])
+      && isStr(data.txDate, 8, 20)
+      && isStr(data.maskedRecipient, 2, 80)
+      && isAsnaf(data.asnafCategory)
+      && isStr(data.programTitle, 2, 120)
+      && isBucket(data.ledgerBucket)
+      && data.amountIdr is number && data.amountIdr >= 0
+      && data.riceKg is number && data.riceKg >= 0
+      && data.status in ['dicairkan', 'dibatalkan']
+      && isStr(data.createdAt, 10, 40);
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['title', 'date', 'time', 'category', 'createdBy', 'createdAt'])
+        && isStr(data.title, 2, 140)
+        && isStr(data.date, 8, 20)
+        && isStr(data.time, 2, 20)
+        && data.category in ['survei', 'pencairan', 'rapat', 'pengumpulan']
+        && isStr(data.createdBy, 1, 128)
+        && isStr(data.createdAt, 10, 40);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && isStr(data.actorUid, 1, 128)
+        && data.actorUid == request.auth.uid
+        && isStr(data.actorName, 1, 100)
+        && data.actorRole in ['admin', 'amil', 'pimpinan', 'muzaki']
+        && isStr(data.action, 2, 60)
+        && isStr(data.targetCollection, 2, 60)
+        && isStr(data.targetId, 1, 128)
+        && isStr(data.summary, 2, 400)
+        && isStr(data.createdAt, 10, 40);
+    }
+
+    // --- Collection Rules ---
+    match /settings/{settingId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isStaff());
+      allow list: if isAdmin() || isPimpinan();
+      allow create: if isValidId(uid)
+        && isSignedIn()
+        && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().isActive == true
+        && isPresetRoleEmail(incoming().role);
+      allow update: if isValidId(uid)
+        && isSignedIn()
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isOwner(uid)
+            && incoming().role == existing().role
+            && incoming().isActive == existing().isActive
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+        allow list: if false;
+        allow create, update: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin()) && isValidPrivateContact(incoming());
+        allow delete: if false;
+      }
+    }
+
+    match /programs/{programId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(programId) && isAmil() && isValidProgram(incoming());
+      allow delete: if false;
+    }
+
+    match /muzaki/{muzakiId} {
+      allow get: if isValidId(muzakiId) && isSignedIn() && (isStaff() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isStaff() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(muzakiId) && isSignedIn() && isValidMuzaki(incoming()) && (isAmil() || incoming().ownerUid == request.auth.uid);
+      allow update: if isValidId(muzakiId) && isSignedIn() && isValidMuzaki(incoming()) && (isAmil() || existing().ownerUid == request.auth.uid);
+      allow delete: if false;
+    }
+
+    match /mustahik/{mustahikId} {
+      allow get: if isValidId(mustahikId) && isStaff();
+      allow list: if isStaff();
+      allow create, update: if isValidId(mustahikId) && isAmil() && isValidMustahik(incoming());
+      allow delete: if false;
+    }
+
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isSignedIn() && (isStaff() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isStaff() || resource.data.userId == request.auth.uid);
+      allow create: if isValidId(receiptId)
+        && isSignedIn()
+        && isValidReceipt(incoming())
+        && (
+          isAmil()
+          || (incoming().userId == request.auth.uid && incoming().status == 'menunggu_verifikasi')
+        );
+      allow update: if isValidId(receiptId)
+        && isAmil()
+        && isValidReceipt(incoming())
+        && incoming().receiptNumber == existing().receiptNumber
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().status != 'dibatalkan'
+          || (isStr(incoming().cancelReason, 5, 300))
+        );
+      allow delete: if false;
+    }
+
+    match /distributions/{distId} {
+      allow get: if isValidId(distId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(distId)
+        && isAmil()
+        && isValidDistribution(incoming())
+        && incoming().status == 'diajukan';
+      allow update: if isValidId(distId)
+        && isStaff()
+        && isValidDistribution(incoming())
+        && incoming().distCode == existing().distCode
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (isPimpinan() && incoming().status in ['disetujui', 'ditolak'])
+          || (isAmil() && incoming().status in ['diverifikasi', 'dicairkan', 'dibatalkan'])
+        )
+        && (
+          incoming().status != 'dibatalkan'
+          || (isStr(incoming().cancelReason, 5, 300))
+        );
+      allow delete: if false;
+    }
+
+    match /fund_balances/{bucketId} {
+      allow get: if isValidId(bucketId) && isStaff();
+      allow list: if isStaff();
+      allow create, update: if isValidId(bucketId) && isStaff() && isValidFundBalance(incoming());
+      allow delete: if false;
+    }
+
+    match /ledger_entries/{entryId} {
+      allow get: if isValidId(entryId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(entryId) && isStaff() && isValidLedgerEntry(incoming());
+      allow update, delete: if false;
+    }
+
+    match /public_stats/{statId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(statId) && isStaff() && isValidPublicSummary(incoming());
+      allow delete: if false;
+    }
+
+    match /public_transparency/{itemId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(itemId) && isStaff() && isValidPublicTransparencyItem(incoming());
+      allow delete: if false;
+    }
+
+    match /schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isStaff();
+      allow list: if isStaff();
+      allow create, update: if isValidId(scheduleId) && isAmil() && isValidSchedule(incoming());
+      allow delete: if isValidId(scheduleId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || isPimpinan());
+      allow list: if isAdmin() || isPimpinan();
+      allow create: if isValidId(logId) && isStaff() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}
